@@ -975,7 +975,7 @@ wheels = [
 
 [[package]]
 name = "nonebot-adapter-qq"
-version = "1.7.1"
+version = "1.7.4"
 source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple/" }
 dependencies = [
     { name = "cryptography" },
@@ -984,9 +984,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "yarl" },
 ]
-sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/55/22/c2063502050372297c532f76d414582ae185545a842f4829056f7a73f9e7/nonebot_adapter_qq-1.7.1.tar.gz", hash = "sha256:cc7891fda36155ea9c7524273bbe8b4f6a4637340668c04503aad80f451ca9c5", size = 33126, upload-time = "2026-05-22T02:56:20.312Z" }
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/0b/37/dc2e2c1773ef88c21198da6df27b072a78620e140a6376d780edaf2f3761/nonebot_adapter_qq-1.7.4.tar.gz", hash = "sha256:7fc87a42a6728a31bb64fa4b705a45afe5b09be4fdc948e180d449b1ef026c33", size = 37369, upload-time = "2026-11-11T15:38:27.564Z" }
 wheels = [
-    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/44/ba/e9eb92190889c23126e902da7b5f393548429781fa4faef54aab98d4409e/nonebot_adapter_qq-1.7.1-py3-none-any.whl", hash = "sha256:9cd41d4ae56bc31b15681e3fdb63c599770dddf35fce381c232b9ec1b68f53f8", size = 37947, upload-time = "2026-05-22T02:56:19.336Z" },
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d8/53/489b1595cd7c242c8e87af973232530c55faf180d3fa9967db4e30acbb62/nonebot_adapter_qq-1.7.4-py3-none-any.whl", hash = "sha256:12f3f69fd59aa93b194995270d75d647faed5bb7b842f1dd375fcb6db7da7342", size = 41078, upload-time = "2026-11-11T15:38:26.474Z" },
 ]
 
 [[package]]
@@ -1049,7 +1049,7 @@ wheels = [
 
 [[package]]
 name = "nonebot-plugin-splatoon3-schedule"
-version = "2.2.2"
+version = "2.3.0"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
@@ -1092,7 +1092,7 @@ requires-dist = [
     { name = "nonebot-adapter-discord", specifier = ">=1.1.9,<2" },
     { name = "nonebot-adapter-kaiheila", specifier = ">=0.3.4,<0.4" },
     { name = "nonebot-adapter-onebot", specifier = ">=2.4.6,<3" },
-    { name = "nonebot-adapter-qq", specifier = ">=1.7.1,<2" },
+    { name = "nonebot-adapter-qq", specifier = ">=1.7.4,<2" },
     { name = "nonebot-adapter-telegram", specifier = ">=0.1.0b20,<0.2" },
     { name = "nonebot-plugin-apscheduler", specifier = ">=0.5.0,<0.6" },
     { name = "nonebot-plugin-datastore", specifier = ">=1.3.0,<2" },
