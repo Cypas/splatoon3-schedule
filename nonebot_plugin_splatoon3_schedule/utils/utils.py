@@ -8,6 +8,8 @@ import httpx
 from PIL import ImageFont, Image
 from httpx import Response
 from nonebot import logger
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from .dataClass import TimeUtil
 from ..config import plugin_config
@@ -45,12 +47,40 @@ def get_msg_id(platform, user_id):
     return msg_id
 
 
+def _build_scraper():
+    """构造带重试的 cloudscraper session
+
+    解决 Cloudflare 边缘主动关闭空闲 keep-alive 连接后，urllib3 复用到死连接
+    抛 SSLEOFError(UNEXPECTED_EOF_WHILE_READING) 的问题：读失败时丢弃该连接换新
+    连接重试。
+    """
+    scraper = cloudscraper.create_scraper()
+    retry = Retry(
+        total=3,
+        connect=3,
+        read=3,
+        backoff_factor=0.6,
+        status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=frozenset({"GET", "HEAD"}),
+        raise_on_status=False,
+    )
+    adapter = HTTPAdapter(
+        max_retries=retry, pool_connections=10, pool_maxsize=10
+    )
+    scraper.mount("https://", adapter)
+    scraper.mount("http://", adapter)
+    return scraper
+
+
+# 复用同一个 session（连接池 + 重试策略）
+_scraper = _build_scraper()
+# 直连专用 session：cloudscraper 会把请求中传入的 proxies 粘性写入 session.proxies，
+# 复用同一个 session 时直连请求会被带上代理，因此直连必须使用从未设置过代理的 session
+_direct_scraper = _build_scraper()
+
+
 def cf_http_get(url: str):
     """cf get"""
-    # 实例化一个create_scraper对象
-    scraper = cloudscraper.create_scraper()
-    # 请求报错，可以加上时延
-    # scraper = cloudscraper.create_scraper(delay = 6)
     if proxy_address:
         try:
             cf_proxies = {
@@ -58,15 +88,14 @@ def cf_http_get(url: str):
                 "https": "http://{}".format(proxy_address),
             }
             # 获取网页内容 代理访问
-            res = scraper.get(url, proxies=cf_proxies)
+            res = _scraper.get(url, proxies=cf_proxies, timeout=HTTP_TIME_OUT)
         except Exception as e:
             # 可能是代理挂了，切换为直连模式再请求一次
-            logger.warning("代理请求失败，将进行直连请求重试")
-            res = scraper.get(url)
-
+            logger.warning("代理请求失败，将进行直连请求重试: {}".format(e))
+            res = _direct_scraper.get(url, timeout=HTTP_TIME_OUT)
     else:
         # 获取网页内容
-        res = scraper.get(url)
+        res = _direct_scraper.get(url, timeout=HTTP_TIME_OUT)
     return res
 
 
