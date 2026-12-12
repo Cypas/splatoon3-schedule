@@ -106,19 +106,18 @@ async def has_cloudflare_protection(target_url: str) -> bool:
             async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
                 response = await client.get(target_url, headers=headers)
 
-            # 检查 Cloudflare 特征
-            cf_indicators = [
-                "cloudflare" in response.headers.get("server", "").lower(),
-                "Just a moment..." in response.text,
-                "Please wait" in response.text
-                and "cloudflare" in response.text.lower(),
-                "challenge-platform" in response.text,
-                "cf-challenge" in response.text,
-                "cf_clearance" in response.text,
-                "__cf_bm" in response.text,
-            ]
+        cf_indicators = [
+            "cloudflare" in response.headers.get("server", "").lower(),
+            "Just a moment..." in response.text,
+            "Please wait" in response.text
+            and "cloudflare" in response.text.lower(),
+            "challenge-platform" in response.text,
+            "cf-challenge" in response.text,
+            "cf_clearance" in response.text,
+            "__cf_bm" in response.text,
+        ]
 
-            return any(cf_indicators)
+        return any(cf_indicators)
 
     except Exception as e:
         logger.warning(f"检测 Cloudflare 保护时出错: {str(e)}")

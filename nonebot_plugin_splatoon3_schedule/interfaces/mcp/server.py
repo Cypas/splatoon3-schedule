@@ -94,7 +94,9 @@ class _TrailingSlashCompatibleApp:
         if scope["type"] == "http" and scope["path"].endswith("/mcp/"):
             scope = dict(scope)
             scope["path"] = scope["path"][:-1]
-            scope["raw_path"] = scope["raw_path"].rstrip(b"/")
+            raw_path = scope.get("raw_path")
+            if isinstance(raw_path, bytes):
+                scope["raw_path"] = raw_path.rstrip(b"/")
         await self.app(scope, receive, send)
 
 
@@ -111,8 +113,12 @@ class _OriginRestrictedApp:
         if origin in self.allowed_origins:
             return True
         for allowed in self.allowed_origins:
-            if allowed.endswith(":*") and origin.startswith(allowed[:-2] + ":"):
-                return True
+            if allowed.endswith(":*"):
+                prefix = allowed[:-1]
+                if origin.startswith(prefix):
+                    port = origin[len(prefix):]
+                    if port.isascii() and port.isdigit() and 1 <= int(port) <= 65535:
+                        return True
         return False
 
     async def __call__(self, scope, receive, send):
