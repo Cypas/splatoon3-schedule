@@ -1,4 +1,4 @@
-import time
+import asyncio
 
 from .config import plugin_config
 from .data.utils import get_or_set_plugin_data
@@ -54,8 +54,7 @@ async def cron_job(bot: Bot, bot_adapter: str, bot_id: str):
     push_jobs = db_control.get_all_push(bot_adapter, bot_id)
     now = get_time_now_china()
 
-    # 非kook，qqbot机器人不处理
-    if not isinstance(bot, (Kook_Bot, QQ_Bot)):
+    if not isinstance(bot, (Kook_Bot, QQ_Bot, Dc_Bot)):
         return
 
     # 两小时推送一次
@@ -76,8 +75,7 @@ async def push_job(bot: Bot, bot_adapter: str, bot_id: str):
     """推送定时任务， 每两小时执行一次"""
     push_jobs = db_control.get_all_push(bot_adapter, bot_id)
 
-    # 非kook，qqbot机器人不处理
-    if not isinstance(bot, (Kook_Bot, QQ_Bot)):
+    if not isinstance(bot, (Kook_Bot, QQ_Bot, Dc_Bot)):
         return
 
     if len(push_jobs) > 0:
@@ -102,13 +100,13 @@ async def send_push(bot: Bot, source_id):
         "图", func, num_list, contest_match, rule_match
     )
     await send_channel_msg(bot, source_id, image)
-    time.sleep(1)
+    await asyncio.sleep(1)
     # 发送 工
     func = get_coop_stages_image
     _all = False
     is_cache, image = await get_save_temp_image("工", func, _all)
     await send_channel_msg(bot, source_id, image)
-    time.sleep(1)
+    await asyncio.sleep(1)
     # 发送 活动
     func = get_events_image
     is_cache, image = await get_save_temp_image("活动", func)
@@ -278,7 +276,10 @@ async def send_channel_msg(bot: Bot, source_id, msg: str | bytes):
         elif isinstance(bot, Tg_Bot):
             await bot.send_message(chat_id=source_id, text=msg)
         elif isinstance(bot, Dc_Bot):
-            await bot.send_to(channel_id=source_id, message=Dc_MsgSeg.text(msg))
+            try:
+                await bot.send_to(channel_id=source_id, message=Dc_MsgSeg.text(msg))
+            except Exception as e:
+                logger.warning(f"Discord channel msg send error: {e}")
     elif isinstance(msg, bytes):
         # 图片
         img = msg
@@ -299,10 +300,13 @@ async def send_channel_msg(bot: Bot, source_id, msg: str | bytes):
         elif isinstance(bot, Tg_Bot):
             await bot.send_photo(source_id, img)
         elif isinstance(bot, Dc_Bot):
-            await bot.send_to(
-                channel_id=source_id,
-                message=Dc_MsgSeg.attachment(file="temp.png", content=img),
-            )
+            try:
+                await bot.send_to(
+                    channel_id=source_id,
+                    message=Dc_MsgSeg.attachment(file="temp.png", content=img),
+                )
+            except Exception as e:
+                logger.warning(f"Discord channel attachment send error: {e}")
 
 
 async def send_private_msg(bot: Bot, source_id, msg: str | bytes, event=None):

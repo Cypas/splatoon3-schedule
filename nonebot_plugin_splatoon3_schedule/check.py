@@ -70,11 +70,11 @@ async def get_channel_info(
         if account_group is not None:
             type_group = account_group.get(source_type)
             if type_group is not None:
-                guild_info = type_group.get(_id)
+                guild_info = type_group.get(str(_id))
                 if guild_info is not None:
                     owner_id = guild_info["owner_id"]
                     source_name = guild_info["source_name"]
-                    _parent_name = guild_info["source_name"]
+                    _parent_name = guild_info.get("parent_name")
                     return ChannelInfo(
                         bot_adapter,
                         bot_id,
@@ -98,6 +98,10 @@ async def get_channel_info(
             guild_info = await bot.get_guild(guild_id=_id)
             owner_id = guild_info.owner_id
             source_name = guild_info.name
+        elif isinstance(bot, Dc_Bot):
+            guild_info = await bot.get_guild(guild_id=int(_id))
+            owner_id = str(guild_info.owner_id)
+            source_name = guild_info.name
     elif source_type == "channel":
         if _parent_id is not None:
             # 提供了 _parent_id 说明为服务器频道
@@ -115,6 +119,13 @@ async def get_channel_info(
                 channel_info = await bot.get_channel(channel_id=_id)
                 owner_id = channel_info.owner_id
                 source_name = channel_info.name
+            elif isinstance(bot, Dc_Bot):
+                guild_info = await bot.get_guild(guild_id=int(_parent_id))
+                _parent_name = guild_info.name
+                owner_id = str(guild_info.owner_id)
+
+                channel_info = await bot.get_channel(channel_id=int(_id))
+                source_name = channel_info.name or ""
         else:
             if isinstance(bot, Kook_Bot):
                 channel_info = await bot.channel_view(target_id=_id)
@@ -124,13 +135,18 @@ async def get_channel_info(
                 channel_info = await bot.get_channel(channel_id=_id)
                 owner_id = channel_info.owner_id
                 source_name = channel_info.name
+            elif isinstance(bot, Dc_Bot):
+                channel_info = await bot.get_channel(channel_id=int(_id))
+                source_name = channel_info.name or ""
     adapter_group = get_or_init(guilds_info, bot_adapter)
     account_group = get_or_init(adapter_group, bot_id)
     type_group = get_or_init(account_group, source_type)
-    type_group.update({"owner_id": owner_id})
-    type_group.update({"name": source_name})
-    type_group.update({"parent_id": _parent_id})
-    type_group.update({"parent_name": _parent_name})
+    type_group[str(_id)] = {
+        "owner_id": owner_id,
+        "source_name": source_name,
+        "parent_id": _parent_id,
+        "parent_name": _parent_name,
+    }
     return ChannelInfo(
         bot_adapter,
         bot_id,
@@ -177,6 +193,8 @@ def check_msg_permission(
             type_group = account_group.get(msg_source_type)
             if type_group is not None:
                 info = type_group.get(msg_source_id)
+                if info is None:
+                    info = type_group.get(str(msg_source_id))
                 if info is not None:
                     status = info["status"]
                     return status
@@ -278,6 +296,7 @@ async def _permission_check(bot: Bot, event: Event, matcher: Matcher, state: T_S
                 logger.info(
                     f'{state["_msg_source_type_"]} 对象 {uid} 位于黑名单或关闭中，不予提供服务'
                 )
+                await matcher.finish()
             return ok
         else:
             logger.info(
@@ -303,6 +322,7 @@ async def _permission_check(bot: Bot, event: Event, matcher: Matcher, state: T_S
                 ok = check_msg_permission(bot_adapter, bot_id, "c2c", uid)
                 if not ok:
                     logger.info(f"c2c 对象 {uid} 位于黑名单或关闭中，不予提供服务")
+                    await matcher.finish()
                 return ok
             else:
                 logger.info(f"group 对象 {gid} 位于黑名单或关闭中，不予提供服务")
@@ -342,6 +362,7 @@ async def _permission_check(bot: Bot, event: Event, matcher: Matcher, state: T_S
                         logger.info(
                             f"private 对象 {uid} 位于黑名单或关闭中，不予提供服务"
                         )
+                        await matcher.finish()
                     return ok
                 else:
                     logger.info(f"channel 对象 {cid} 位于黑名单或关闭中，不予提供服务")
@@ -367,6 +388,7 @@ async def _permission_check(bot: Bot, event: Event, matcher: Matcher, state: T_S
                 ok = check_msg_permission(bot_adapter, bot_id, "private", uid)
                 if not ok:
                     logger.info(f"private 对象 {uid} 位于黑名单或关闭中，不予提供服务")
+                    await matcher.finish()
                 return ok
             else:
                 logger.info(f"channel 对象 {cid} 位于黑名单或关闭中，不予提供服务")
@@ -382,6 +404,7 @@ async def _permission_check(bot: Bot, event: Event, matcher: Matcher, state: T_S
         ok = plugin_config.splatoon3_permit_unknown_src
         if not ok:
             logger.info(f"插件配置项未允许 unknown 类别用户触发查询")
+            await matcher.finish()
         return ok
 
 
@@ -389,7 +412,7 @@ async def _guild_owner_check(bot: Bot, event: Event, matcher: Matcher, state: T_
     """服务器频道主人校验
     return值无意义，主要是靠matcher.finish()阻断事件"""
     channel_info: ChannelInfo
-    if isinstance(event, (Kook_CME, QQ_CME)):
+    if isinstance(event, (Kook_CME, QQ_CME, Dc_GME)):
         guid = ""
         cid = ""
         uid = ""
@@ -401,14 +424,20 @@ async def _guild_owner_check(bot: Bot, event: Event, matcher: Matcher, state: T_
             guid = event.guild_id
             cid = event.channel_id
             uid = event.author.id
+        elif isinstance(event, Dc_GME):
+            guid = str(event.guild_id)
+            cid = str(event.channel_id)
+            uid = event.get_user_id()
         guild_info = await get_channel_info(bot, "guild", guid)
         channel_info = await get_channel_info(bot, "channel", cid, guid)
         owner_id = guild_info.owner_id
         state["_channel_info_"] = channel_info
-        if (uid == owner_id) or (uid in global_config.superusers):
-            if uid == owner_id:
+        is_owner = bool(owner_id) and str(uid) == str(owner_id)
+        is_superuser = str(uid) in global_config.superusers
+        if is_owner or is_superuser:
+            if is_owner:
                 state["_user_level_"] = "owner"
-            if uid in global_config.superusers:
+            if is_superuser:
                 state["_user_level_"] = "superuser"
             return True
         else:
